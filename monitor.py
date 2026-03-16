@@ -6,6 +6,7 @@ YouTube 监控脚本
 """
 
 import os
+import re
 import sys
 import json
 import time
@@ -26,6 +27,7 @@ ARCHIVE_FILE = PROJECT_DIR / "downloaded.txt"
 LOG_FILE = PROJECT_DIR / "logs" / "monitor.log"
 PORT_FILE = Path.home() / ".geeklink" / "port"
 YTDLP = "/opt/homebrew/bin/yt-dlp"
+FFMPEG = "/opt/homebrew/bin/ffmpeg"
 
 # 固定翻译参数：英文 → 中文，base 模型，本地离线翻译
 SPEECH_TRANSLATE_PARAMS = {
@@ -79,8 +81,8 @@ def get_geeklink_base() -> str | None:
 def is_geeklink_online(base_url: str) -> bool:
     """检查 GeekLink 是否在线。"""
     try:
-        requests.get(f"{base_url}/api/check-update", timeout=3)
-        return True
+        resp = requests.get(f"{base_url}/api/check-update", timeout=3)
+        return resp.status_code < 500
     except Exception:
         return False
 
@@ -101,6 +103,7 @@ def download_channel(channel: dict, download_dir: Path, playlist_end: int) -> li
         "--output", str(download_dir / "%(uploader)s_%(title).80s_%(id)s.%(ext)s"),
         "--format", "bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]/best",
         "--merge-output-format", "mp4",
+        "--ffmpeg-location", FFMPEG,
         "--playlist-end", str(playlist_end),
         "--no-warnings",
         channel["url"],
@@ -113,7 +116,9 @@ def download_channel(channel: dict, download_dir: Path, playlist_end: int) -> li
         log.warning(f"  yt-dlp 退出码 {result.returncode}: {result.stderr[:300]}")
 
     after = set(download_dir.glob("*.mp4"))
-    new_files = sorted(after - before)
+    # 过滤掉 yt-dlp 的中间文件（.f123.mp4 片段、.temp.mp4 临时文件）
+    _tmp = re.compile(r'\.(f\d+|temp)\.mp4$')
+    new_files = sorted(f for f in (after - before) if not _tmp.search(f.name))
     return new_files
 
 
@@ -121,28 +126,27 @@ def download_channel(channel: dict, download_dir: Path, playlist_end: int) -> li
 # GeekLink API
 # ──────────────────────────────────────────────
 def import_videos(base_url: str, video_paths: list[Path]) -> bool:
-    """把视频文件上传到 GeekLink（multipart）。"""
-    file_handles = []
-    try:
-        files = []
-        for p in video_paths:
-            fh = open(p, "rb")
-            file_handles.append(fh)
-            files.append(("files", (p.name, fh, "video/mp4")))
+    """逐个把视频文件上传到 GeekLink（每次一个，避免超过 Flask 大小限制）。"""
+    success = 0
+    for p in video_paths:
+        try:
+            with open(p, "rb") as fh:
+                resp = requests.post(
+                    f"{base_url}/api/import",
+                    files=[("files", (p.name, fh, "video/mp4"))],
+                    timeout=300,
+                )
+            data = resp.json()
+            if not data.get("ok"):
+                log.error(f"  导入失败 {p.name}: {data}")
+            else:
+                log.info(f"  导入成功: {p.name}")
+                success += 1
+        except Exception as e:
+            log.error(f"  导入异常 {p.name}: {e}")
 
-        resp = requests.post(f"{base_url}/api/import", files=files, timeout=300)
-        data = resp.json()
-        if not data.get("ok"):
-            log.error(f"  导入失败: {data}")
-            return False
-        log.info(f"  导入成功: {data.get('imported', 0)} 个视频")
-        return True
-    except Exception as e:
-        log.error(f"  导入异常: {e}")
-        return False
-    finally:
-        for fh in file_handles:
-            fh.close()
+    log.info(f"  共导入 {success}/{len(video_paths)} 个视频")
+    return success > 0
 
 
 def start_task(base_url: str) -> str | None:
