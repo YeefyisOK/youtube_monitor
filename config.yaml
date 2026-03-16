@@ -7,8 +7,8 @@ download_dir: ~/Downloads/youtube_auto
 playlist_end: 5
 
 channels:
-  - name: "示例频道"
-    url: "https://www.youtube.com/@example"
+  - name: "Peter Diamandis"
+    url: "https://www.youtube.com/@peterdiamandis"
 
   # 更多频道在下面继续添加，格式相同：
   # - name: "频道名称"
