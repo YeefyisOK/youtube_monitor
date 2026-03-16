@@ -1,0 +1,15 @@
+# YouTube 监控配置
+
+# 下载目录（文件夹A）：新视频存放位置
+download_dir: ~/Downloads/youtube_auto
+
+# 每个频道最多检查最新几条（只下载其中未下载过的）
+playlist_end: 5
+
+channels:
+  - name: "示例频道"
+    url: "https://www.youtube.com/@example"
+
+  # 更多频道在下面继续添加，格式相同：
+  # - name: "频道名称"
+  #   url: "https://www.youtube.com/@handle"
