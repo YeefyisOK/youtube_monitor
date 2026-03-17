@@ -1,7 +1,7 @@
 # YouTube 监控配置
 
 # 下载目录（文件夹A）：新视频存放位置
-download_dir: ~/Downloads/youtube_auto
+download_dir: /Volumes/LexarNM610/youtube_auto
 
 # 每个频道最多检查最新几条（只下载其中未下载过的）
 playlist_end: 5
