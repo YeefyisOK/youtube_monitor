@@ -71,6 +71,7 @@ def download_channel(channel: dict, download_dir: Path) -> list[Path]:
         "--merge-output-format", "mp4",
         "--ffmpeg-location", FFMPEG,
         "--break-on-existing",   # 遇到已下载过的视频就停，不再往前翻历史
+        "--max-downloads", "10", # 兜底：单次最多下 10 个，防止新频道一次下完整个历史
         "--no-warnings",
         "--no-progress",         # 不显示滚动进度条，只打关键事件行
         channel["url"],
