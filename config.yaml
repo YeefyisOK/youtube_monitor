@@ -3,6 +3,9 @@
 # 下载目录（文件夹A）：新视频存放位置
 download_dir: /Volumes/LexarNM610/youtube_auto
 
+# 检查间隔（分钟）：多久检查一次是否有新视频
+check_interval_minutes: 15
+
 channels:
   - name: "Peter Diamandis"
     url: "https://www.youtube.com/@peterdiamandis"

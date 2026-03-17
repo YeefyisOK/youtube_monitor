@@ -7,6 +7,7 @@ YouTube 监控脚本
 
 import re
 import sys
+import time
 import subprocess
 import logging
 from pathlib import Path
@@ -71,14 +72,20 @@ def download_channel(channel: dict, download_dir: Path) -> list[Path]:
         "--ffmpeg-location", FFMPEG,
         "--break-on-existing",   # 遇到已下载过的视频就停，不再往前翻历史
         "--no-warnings",
+        "--no-progress",         # 不显示滚动进度条，只打关键事件行
         channel["url"],
     ]
 
     log.info(f"  运行 yt-dlp: {channel['url']}")
-    result = subprocess.run(cmd, capture_output=True, text=True)
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    for line in proc.stdout:
+        line = line.rstrip()
+        if line:
+            log.info(f"  {line}")
+    returncode = proc.wait()
 
-    if result.returncode not in (0, 1):  # 1 = 部分失败（如私有视频），仍继续
-        log.warning(f"  yt-dlp 退出码 {result.returncode}: {result.stderr[:300]}")
+    if returncode not in (0, 1):  # 1 = 部分失败（如私有视频），仍继续
+        log.warning(f"  yt-dlp 退出码 {returncode}")
 
     after = set(download_dir.glob("*.mp4"))
     # 过滤掉 yt-dlp 的中间文件（.f123.mp4 片段、.temp.mp4 临时文件）
@@ -90,21 +97,14 @@ def download_channel(channel: dict, download_dir: Path) -> list[Path]:
 # ──────────────────────────────────────────────
 # 主流程
 # ──────────────────────────────────────────────
-def main():
-    log.info("=" * 50)
-    log.info("YouTube 监控脚本启动")
-
-    if not CONFIG_FILE.exists():
-        log.error(f"配置文件不存在: {CONFIG_FILE}")
-        sys.exit(1)
-    config = yaml.safe_load(CONFIG_FILE.read_text(encoding="utf-8"))
-
+def run_once(config: dict):
+    """检查一轮所有频道，下载新视频。"""
     download_dir = Path(config["download_dir"]).expanduser()
     download_dir.mkdir(parents=True, exist_ok=True)
     channels = config.get("channels", [])
 
     if not channels:
-        log.warning("config.yaml 中没有配置任何频道，退出")
+        log.warning("config.yaml 中没有配置任何频道")
         return
 
     all_new: list[Path] = []
@@ -117,12 +117,29 @@ def main():
         else:
             log.info("  无新视频")
 
-    if not all_new:
-        log.info("所有频道均无新视频，退出")
-        return
+    if all_new:
+        log.info(f"共下载 {len(all_new)} 个新视频，GeekLink 监控文件夹将自动处理")
+        notify(f"下载了 {len(all_new)} 个新视频，GeekLink 正在自动处理中")
+    else:
+        log.info("所有频道均无新视频")
 
-    log.info(f"共下载 {len(all_new)} 个新视频，GeekLink 监控文件夹将自动处理")
-    notify(f"下载了 {len(all_new)} 个新视频，GeekLink 正在自动处理中")
+
+def main():
+    if not CONFIG_FILE.exists():
+        log.error(f"配置文件不存在: {CONFIG_FILE}")
+        sys.exit(1)
+
+    log.info("=" * 50)
+    log.info("YouTube 监控启动（持续运行模式）")
+
+    while True:
+        config = yaml.safe_load(CONFIG_FILE.read_text(encoding="utf-8"))
+        interval = int(config.get("check_interval_minutes", 15))
+
+        log.info("-" * 40)
+        run_once(config)
+        log.info(f"下次检查在 {interval} 分钟后，如需修改请编辑 config.yaml")
+        time.sleep(interval * 60)
 
 
 if __name__ == "__main__":
