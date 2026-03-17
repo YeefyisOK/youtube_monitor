@@ -85,7 +85,7 @@ def download_channel(channel: dict, download_dir: Path) -> list[Path]:
             log.info(f"  {line}")
     returncode = proc.wait()
 
-    if returncode not in (0, 1):  # 1 = 部分失败（如私有视频），仍继续
+    if returncode not in (0, 1, 101):  # 1 = 部分失败，101 = --max-downloads 触发，均正常
         log.warning(f"  yt-dlp 退出码 {returncode}")
 
     after = set(download_dir.glob("*.mp4"))
