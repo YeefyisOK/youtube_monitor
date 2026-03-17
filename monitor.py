@@ -90,10 +90,11 @@ def is_geeklink_online(base_url: str) -> bool:
 # ──────────────────────────────────────────────
 # 下载
 # ──────────────────────────────────────────────
-def download_channel(channel: dict, download_dir: Path, playlist_end: int) -> list[Path]:
+def download_channel(channel: dict, download_dir: Path) -> list[Path]:
     """
     下载频道最新视频，返回本次新下载的文件路径列表。
     通过「下载前后目录快照对比」识别新文件。
+    使用 --break-on-existing 遇到已下载的视频立即停止，避免翻历史。
     """
     before = set(download_dir.glob("*.mp4"))
 
@@ -104,7 +105,7 @@ def download_channel(channel: dict, download_dir: Path, playlist_end: int) -> li
         "--format", "bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]/best",
         "--merge-output-format", "mp4",
         "--ffmpeg-location", FFMPEG,
-        "--playlist-end", str(playlist_end),
+        "--break-on-existing",   # 遇到已下载过的视频就停，不再往前翻历史
         "--no-warnings",
         channel["url"],
     ]
@@ -201,7 +202,6 @@ def main():
 
     download_dir = Path(config["download_dir"]).expanduser()
     download_dir.mkdir(parents=True, exist_ok=True)
-    playlist_end = config.get("playlist_end", 5)
     channels = config.get("channels", [])
 
     if not channels:
@@ -218,7 +218,7 @@ def main():
     all_new: list[Path] = []
     for ch in channels:
         log.info(f"检查频道: {ch['name']} ({ch['url']})")
-        new_files = download_channel(ch, download_dir, playlist_end)
+        new_files = download_channel(ch, download_dir)
         if new_files:
             log.info(f"  新视频 {len(new_files)} 个: {[f.name for f in new_files]}")
             all_new.extend(new_files)
