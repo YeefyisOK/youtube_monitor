@@ -6,9 +6,16 @@ download_dir: /Volumes/LexarNM610/youtube_auto
 # 检查间隔（分钟）：多久检查一次是否有新视频
 check_interval_minutes: 15
 
+# 工具路径（可选）：默认自动从 PATH 查找，通常不需要填
+# ytdlp_path: /opt/homebrew/bin/yt-dlp
+# ffmpeg_path: /opt/homebrew/bin/ffmpeg
+
 channels:
   - name: "Peter Diamandis"
     url: "https://www.youtube.com/@peterdiamandis"
+
+  - name: "Conor Harris"
+    url: "https://www.youtube.com/@conorharris"
 
   # 更多频道在下面继续添加，格式相同：
   # - name: "频道名称"

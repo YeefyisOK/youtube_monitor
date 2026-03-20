@@ -1,0 +1,7 @@
+config.yaml
+downloaded.txt
+logs/
+.venv/
+__pycache__/
+*.pyc
+Untitled

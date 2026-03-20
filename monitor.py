@@ -7,6 +7,7 @@ YouTube 监控脚本
 
 import re
 import sys
+import shutil
 import time
 import subprocess
 import logging
@@ -21,8 +22,6 @@ PROJECT_DIR = Path(__file__).parent
 CONFIG_FILE = PROJECT_DIR / "config.yaml"
 ARCHIVE_FILE = PROJECT_DIR / "downloaded.txt"
 LOG_FILE = PROJECT_DIR / "logs" / "monitor.log"
-YTDLP = "/opt/homebrew/bin/yt-dlp"
-FFMPEG = "/opt/homebrew/bin/ffmpeg"
 
 # ──────────────────────────────────────────────
 # 日志
@@ -55,7 +54,7 @@ def notify(message: str):
 # ──────────────────────────────────────────────
 # 下载
 # ──────────────────────────────────────────────
-def download_channel(channel: dict, download_dir: Path) -> list[Path]:
+def download_channel(channel: dict, download_dir: Path, ytdlp: str, ffmpeg: str) -> list[Path]:
     """
     下载频道最新视频，返回本次新下载的文件路径列表。
     通过「下载前后目录快照对比」识别新文件。
@@ -64,12 +63,12 @@ def download_channel(channel: dict, download_dir: Path) -> list[Path]:
     before = set(download_dir.glob("*.mp4"))
 
     cmd = [
-        YTDLP,
+        ytdlp,
         "--download-archive", str(ARCHIVE_FILE),
         "--output", str(download_dir / "%(uploader)s_%(title).80s_%(id)s.%(ext)s"),
         "--format", "bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]/best",
         "--merge-output-format", "mp4",
-        "--ffmpeg-location", FFMPEG,
+        "--ffmpeg-location", ffmpeg,
         "--break-on-existing",   # 遇到已下载过的视频就停，不再往前翻历史
         "--max-downloads", "5",  # 兜底：单次最多下 5 个，防止新频道一次下完整个历史
         "--no-warnings",
@@ -104,6 +103,9 @@ def run_once(config: dict):
     download_dir.mkdir(parents=True, exist_ok=True)
     channels = config.get("channels", [])
 
+    ytdlp  = config.get("ytdlp_path")  or shutil.which("yt-dlp")  or "yt-dlp"
+    ffmpeg = config.get("ffmpeg_path") or shutil.which("ffmpeg")   or "ffmpeg"
+
     if not channels:
         log.warning("config.yaml 中没有配置任何频道")
         return
@@ -111,7 +113,7 @@ def run_once(config: dict):
     all_new: list[Path] = []
     for ch in channels:
         log.info(f"检查频道: {ch['name']} ({ch['url']})")
-        new_files = download_channel(ch, download_dir)
+        new_files = download_channel(ch, download_dir, ytdlp, ffmpeg)
         if new_files:
             log.info(f"  新视频 {len(new_files)} 个: {[f.name for f in new_files]}")
             all_new.extend(new_files)
